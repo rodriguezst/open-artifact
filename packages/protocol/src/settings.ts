@@ -109,6 +109,8 @@ export interface OpenArtifactSettings {
   };
   /** Preferred daemon port. */
   serverPort: number;
+  /** Browser origin of a forwarded local port; `{port}` is replaced with the actual listening port. */
+  publicUrlTemplate?: string;
   /** Folder under a workspace where new artifacts go ({@link artifactsLocation} `workspace`, and under {@link homeWorkspace}). */
   artifactsDir: string;
   /**

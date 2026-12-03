@@ -10,6 +10,7 @@ import {
   DEFAULT_SETTINGS,
   PROJECT_SETTINGS_FILE,
   PROJECT_SETTINGS_KEYS,
+  publicOrigin,
   type ArtifactsLocation,
   type CloudSettings,
   type OpenArtifactSettings,
@@ -45,6 +46,9 @@ export function loadSettings(preset: Pick<CloudPreset, 'publish'> = {}): OpenArt
   merged.homeWorkspace = expandHome(merged.homeWorkspace);
   merged.trustedProjects = (merged.trustedProjects ?? []).map(expandHome);
   if (process.env.OPEN_ARTIFACT_PORT) merged.serverPort = Number(process.env.OPEN_ARTIFACT_PORT);
+  const publicUrlTemplate = process.env.OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE || merged.publicUrlTemplate;
+  publicOrigin(publicUrlTemplate, 0);
+  if (publicUrlTemplate !== undefined) merged.publicUrlTemplate = publicUrlTemplate;
   const cloud: CloudSettings = {};
   const savedCloud = saved.cloud && typeof saved.cloud === 'object' ? saved.cloud : {};
   if (typeof savedCloud.default === 'string' && savedCloud.default) cloud.default = savedCloud.default;

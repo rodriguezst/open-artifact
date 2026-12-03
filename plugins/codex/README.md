@@ -63,6 +63,10 @@ This entry was checked against one captured run of `codex`.
 
 ## Publish to a server
 
+For a daemon running inside a workspace with authenticated port forwarding, set `publicUrlTemplate` in
+`~/.agents/open-artifact/settings.json` and restart the daemon. Codex reads this setting through the daemon even
+when its MCP environment is filtered. See [Forwarded workspace URLs](../../docs/settings.md#forwarded-workspace-urls).
+
 Codex gives a plugin's MCP server only a few variables of its own (`HOME`, `PATH`, `USER`, …), so `OPEN_ARTIFACT_*`
 variables in your shell do not reach Open Artifact. Put them in `~/.agents/open-artifact/preset.json` instead
 (`{ "OPEN_ARTIFACT_REMOTE": "https://artifacts.example.com" }`), or link a site yourself with

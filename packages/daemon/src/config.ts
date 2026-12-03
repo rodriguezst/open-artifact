@@ -12,6 +12,7 @@ import {
   OpenArtifactError,
   PROJECT_SETTINGS_FILE,
   PROJECT_SETTINGS_KEYS,
+  publicOrigin,
   type ArtifactsLocation,
   type ConfigListResponse,
   type ConfigScope,
@@ -52,6 +53,13 @@ const KEYS: Record<string, { project: boolean; parse(value: string, scope: Confi
     parse: (value) => {
       const port = Number(value);
       return Number.isInteger(port) && port > 0 && port < 65536 ? port : fail('serverPort is a port number.');
+    },
+  },
+  publicUrlTemplate: {
+    project: false,
+    parse: (value) => {
+      publicOrigin(value, 0);
+      return value.trim();
     },
   },
 };
@@ -154,6 +162,7 @@ export function configList(workspace: string | null, harness: string | null, har
       source: typeof saved.homeWorkspace === 'string' ? 'user' : process.env.OPEN_ARTIFACT_HOME_WORKSPACE ? 'environment' : 'default',
     },
     serverPort: { value: settings.serverPort, source: process.env.OPEN_ARTIFACT_PORT ? 'environment' : from('serverPort') },
+    publicUrlTemplate: { value: settings.publicUrlTemplate ?? null, source: process.env.OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE ? 'environment' : from('publicUrlTemplate') },
   };
   if (!workspace) {
     const user = artifactsLocationOf(saved.artifactsLocation);

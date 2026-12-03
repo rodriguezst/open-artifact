@@ -152,14 +152,37 @@ open-artifact config set artifactsDir docs/artifacts --project   # 写进这个�
 open-artifact config unset artifactsLocation [--local | --project]
 ```
 
-- **键：**`artifactsLocation`、`artifactsDir`、`homeWorkspace`、`serverPort`。`--project` 和 `--local` 只接受前两个。
+- **键：**`artifactsLocation`、`artifactsDir`、`homeWorkspace`、`serverPort`、`publicUrlTemplate`。`--project` 和 `--local` 只接受前两个。
 - **哪个项目：**当前文件夹所在的项目；`--workspace <dir>` 指定另一个。`--harness <name>` 让 `list` 和 `get` 按那个
   应用的会话来回答（`--harness claude-code`）。
 - `list` 给每个值一个 `source`：`local`（你，对这个项目）、`project`（项目的文件）、`user`（你）、`environment`、
   `harness`（应用的默认值）或 `default`。`project.ignored` 列出项目文件里没被采用的键。
-- `set` 和 `unset` 经过 daemon，所以改动立刻生效。手动改了文件之后，重启它：`open-artifact daemon restart`。
+- `set` 和 `unset` 经过 daemon。`serverPort` 和 `publicUrlTemplate` 在重启后生效。手动改了文件之后，重启它：`open-artifact daemon restart`。
 - **只有你能改设置。**在 agent 的会话里，`config set` 和 `config unset` 会被拒绝，和信任项目、发布一样；`list` 和
   `get` 在哪都能用。`--project` 在文件里什么都不剩时会把文件删掉。
+
+## 转发工作区的网页地址
+
+如果工作区网关把每个本地端口转发到经过身份验证的 HTTP(S) 地址，可以在个人的 `settings.json` 中设置
+`publicUrlTemplate`，或在守护进程的环境中设置 `OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE`。环境变量优先。
+`{port}` 会替换为每个服务器实际监听的端口。
+
+```json
+{ "publicUrlTemplate": "https://port-{port}.workspace.example.com" }
+```
+
+修改后重启守护进程。作品库、作品链接和内置编辑器服务器会使用公网地址。每个监听器除了接受本地 Host，
+也接受为它配置的公网 Host。内部控制地址（包括 `daemon.json`）使用回环地址。独立运行的编辑器也可以在
+`serve` 命令之前设置 `OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE`，使用一个固定地址。
+
+网关必须验证访问者身份，并把访问权限限制为工作区所有者。转发到回环地址的请求具有所有者权限。地址只能包含
+协议、主机名和可选端口，不能包含凭据、路径、查询参数、片段或通配符主机名。跨来源写入和其他 Host 被拒绝。
+
+例如，Coder 的端口子域名网关可以使用
+`https://{port}--main--workspace--user.apps.example.com`。Coder 为各端口提供 HTTPS 路由和身份验证。
+该设置适用于不同的网关。
+
+此设置覆盖守护进程和内置服务器编辑器。静态类型和使用独立作品主机名的自定义 frame 运行时需要单独配置主机名路由。
 
 ## 模型、允许和连接器
 

@@ -148,6 +148,10 @@ daemon serves every app on the computer, so whichever app starts it first decide
 already running keeps what it started with (`open-artifact daemon stop`, and the next tool call starts it again; or
 `open-artifact daemon restart` in your own terminal, which agents' sessions are refused).
 
+For a local daemon behind an authenticated workspace port gateway, set `publicUrlTemplate` in
+`~/.agents/open-artifact/settings.json`. This file also works when an app filters environment variables.
+See [Forwarded workspace URLs](../docs/settings.md#forwarded-workspace-urls).
+
 `preset.json` in the Open Artifact folder takes the same keys and works for every app, however it was started:
 
 ```json

@@ -262,6 +262,11 @@ in a tabbed stage and plays the replay of the one on show. See `website/README.m
 
 ## Agent tools & wake loop
 
+An authenticated workspace port gateway can be configured through `publicUrlTemplate` in the user's settings, or
+`OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE`. The protocol's `publicOrigin` resolves `{port}` for browser URLs. The daemon
+passes the template to bundled type servers, which admit their exact configured Host for HTTP and event sockets.
+Control URLs, readiness URLs and `daemon.json` use loopback. Static and custom frame origins require separate routing.
+
 - **Tools** (defined in `packages/protocol/src/tools.ts`, implemented in `packages/daemon/src/tools.ts`):
   - `Artifact`: `quickstart`, `list`, `publish`, `read`, `open`, `call`, `adopt`, `delete`, `share`.
   - `ArtifactData`: `get`, `list`, `query`, `set`, `update`, `delete`, `str_replace`, `batch`.

@@ -91,7 +91,7 @@ open-artifact config [list] [--workspace <dir>] [--harness <name>]   the setting
                                                      and what of the project's settings file is not used
 open-artifact config get <key> [--workspace <dir>]   one value in effect
 open-artifact config set <key> <value> [--project | --local]   set artifactsLocation (home | workspace), artifactsDir,
-                                                     homeWorkspace or serverPort in your settings.json; --project: in
+                                                     homeWorkspace, serverPort or publicUrlTemplate in your settings.json; --project: in
                                                      this project's .agents/open-artifact/settings.json (for everyone
                                                      who uses the repository); --local: for you, in this project only
 open-artifact config unset <key> [--project | --local]   remove it there, so the next source decides

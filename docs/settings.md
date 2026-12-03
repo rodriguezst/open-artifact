@@ -164,17 +164,43 @@ open-artifact config set artifactsDir docs/artifacts --project   # in this proje
 open-artifact config unset artifactsLocation [--local | --project]
 ```
 
-- **Keys:** `artifactsLocation`, `artifactsDir`, `homeWorkspace`, `serverPort`. `--project` and `--local` take the first
-  two.
+- **Keys:** `artifactsLocation`, `artifactsDir`, `homeWorkspace`, `serverPort`, `publicUrlTemplate`. `--project` and
+  `--local` take the first two.
 - **Which project:** the one the current folder is in; `--workspace <dir>` names another. `--harness <name>` makes
   `list` and `get` answer for that app's sessions (`--harness claude-code`).
 - `list` gives each value a `source`: `local` (you, for this project), `project` (its file), `user` (you),
   `environment`, `harness` (the app's default) or `default`. `project.ignored` lists the keys of the project's file
   that are not used.
-- `set` and `unset` go through the daemon, so it uses the change at once. After editing a file by hand, restart it:
-  `open-artifact daemon restart`.
+- `set` and `unset` go through the daemon. Changes to `serverPort` and `publicUrlTemplate` take effect after a restart.
+  After editing a file by hand, restart it: `open-artifact daemon restart`.
 - **Only you change settings.** Inside an agent's session `config set` and `config unset` are refused, as trusting a
   project or publishing is; `list` and `get` work anywhere. `--project` removes the file when nothing is left in it.
+
+## Forwarded workspace URLs
+
+When a workspace gateway exposes each local port through an authenticated HTTP(S) origin, set
+`publicUrlTemplate` in your own `settings.json`, or `OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE` in the daemon's environment.
+The environment takes precedence. The `{port}` placeholder is replaced with each server's actual listening port.
+
+```json
+{ "publicUrlTemplate": "https://port-{port}.workspace.example.com" }
+```
+
+Restart the daemon after changing it. The library, artifact links, and bundled editor servers then use the public
+origins. Each listener accepts its configured public Host alongside its loopback names. Internal control URLs,
+including `daemon.json`, use loopback. A fixed origin also works for a standalone editor server, by setting
+`OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE` before its `serve` command.
+
+The gateway must authenticate requests and restrict access to the workspace owner. Forwarded loopback requests have
+the owner's permissions. Origins must contain only a scheme, hostname and optional port. Credentials, URL paths,
+queries, fragments and wildcard hostnames are refused. Cross-origin writes and unrelated Host headers are refused.
+
+For example, a Coder port-subdomain gateway can use
+`https://{port}--main--workspace--user.apps.example.com`. Coder supplies the HTTPS routing and authentication for each
+port. The setting is gateway-independent.
+
+This setting covers the daemon and bundled server editors. Static types and custom frame runtimes with their own
+per-artifact hostnames require separate hostname routing.
 
 ## Models, permissions and connectors
 

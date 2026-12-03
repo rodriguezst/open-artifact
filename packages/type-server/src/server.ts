@@ -34,7 +34,7 @@
  * loopback listener `listen()` opens, behind the Bearer secret.
  */
 
-import { ARTIFACT_ID, DATA_REFRESH_ACTION, SHELL_PARAMS, shellComputer, shellPath, type ShellBoot } from '@open-artifact/protocol';
+import { ARTIFACT_ID, DATA_REFRESH_ACTION, SHELL_PARAMS, publicOrigin, shellComputer, shellPath, type ShellBoot } from '@open-artifact/protocol';
 import { refreshDataSnapshot } from './data.ts';
 import { groupUploadRecord, prepareSystemUpload, systemUploadLimit } from './design-system-upload.ts';
 import type { StoredBlob } from './store.ts';
@@ -333,6 +333,8 @@ export interface HostedSocket {
 
 /** Options of {@link createTypeServer}. */
 export interface TypeServerOptions {
+  /** Browser origin template for an authenticated port-forwarding gateway. */
+  publicUrlTemplate?: string;
   /** Folder with `editors/<type>/` and `support.js`. */
   assetsDir: string;
   /** Types this server hosts (default: all). */
@@ -642,6 +644,10 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
   const daemon = options.daemon ?? null;
   const log = options.log ?? (() => undefined);
   const hosting = options.hosting ?? null;
+  const publicUrlTemplate = hosting ? undefined : options.publicUrlTemplate;
+  publicOrigin(publicUrlTemplate, 0);
+  let browserOrigin: string | undefined;
+  const publicHost = (host: string | undefined): boolean => !!browserOrigin && host?.toLowerCase() === new URL(browserOrigin).host;
   /** A single writer whose `fs.watch` reports every write (`hosting.watch`): no timer only to notice changes. */
   const eventsMode = hosting?.watch === 'events';
   /** Hosted idle close, ms (0: never). */
@@ -1095,7 +1101,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
   const pageUrl = (artifact: OpenArtifact, shell?: string): string => {
     if (hosting) return hosting.shellUrl(artifact.id);
     // Not listening (an embedder that only calls `internal`): an address on a placeholder base.
-    const url = new URL(`${artifact.type}/${artifact.token}/`, baseUrl || 'http://localhost/');
+    const url = new URL(`${artifact.type}/${artifact.token}/`, browserOrigin ?? (baseUrl || 'http://localhost/'));
     if (shell) url.searchParams.set('open_artifact_shell', shell);
     return url.toString();
   };
@@ -1310,7 +1316,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     let sameHost = true;
     if (origin && origin !== 'null') {
       try {
-        sameHost = new URL(origin).host === req.headers.host;
+        sameHost = publicHost(req.headers.host) ? new URL(origin).origin === browserOrigin : new URL(origin).host === req.headers.host;
       } catch {
         sameHost = false;
       }
@@ -2339,7 +2345,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
     if (!shell) return null;
     const viewerAt = artifact.shells.get(shell);
     if (viewerAt && who.role === 'owner' && sharing.isLocal(req)) return viewerAt;
-    if (rel === 'index.html' && OWN_SHELL_TYPES.has(artifact.type) && shell === 'http://' + req.headers.host) return `/${artifact.type}/${artifact.token}/`;
+    if (rel === 'index.html' && OWN_SHELL_TYPES.has(artifact.type) && shell === (publicHost(req.headers.host) ? browserOrigin : 'http://' + req.headers.host)) return `/${artifact.type}/${artifact.token}/`;
     return null;
   };
 
@@ -2349,7 +2355,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
    */
   const dispatch = async (req: IncomingMessage, res: ServerResponse, via: 'own' | 'external' | 'internal'): Promise<void> => {
     lastActivity = Date.now();
-    if (via !== 'internal' && !hosting && !isLocalHost(req.headers.host) && !sharing.hostAllowed(req.headers.host)) throw new HttpError(403, 'not_granted', 'Unknown Host.');
+    if (via !== 'internal' && !hosting && !isLocalHost(req.headers.host) && !publicHost(req.headers.host) && !sharing.hostAllowed(req.headers.host)) throw new HttpError(403, 'not_granted', 'Unknown Host.');
     const url = requestUrl(req);
     const segments = url.pathname.split('/').slice(1).map((s) => decodeURIComponent(s));
     if (via === 'internal') {
@@ -2496,7 +2502,8 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
       if (req.method === 'GET') return sendJson(res, 200, sharing.view(artifact.id));
       if (req.method !== 'POST') throw new HttpError(405, 'invalid', 'GET or POST required.');
       // This is a same-origin Shell control. Embedded editors use the separate capability broker.
-      if ((req.headers.origin && req.headers.origin !== 'http://' + req.headers.host) || req.headers['sec-fetch-site'] === 'cross-site') {
+      const frameOrigin = publicHost(req.headers.host) ? browserOrigin : 'http://' + req.headers.host;
+      if ((req.headers.origin && req.headers.origin !== frameOrigin) || req.headers['sec-fetch-site'] === 'cross-site') {
         throw new HttpError(403, 'not_granted', 'Sharing settings must be changed from the local frame.');
       }
       const change = await readJson<ShareChange>(req);
@@ -2534,7 +2541,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
       const template = await readFile(resolve(options.assetsDir, 'shell/index.html'), 'utf8');
       const page = hosting
         ? new URL(`${artifact.type}/${encodeURIComponent(token!)}/index.html`, hosting.pageBase(artifact.id)).href
-        : new URL('./index.html', 'http://' + req.headers.host + url.pathname).href;
+        : new URL('./index.html', (browserOrigin ?? 'http://' + req.headers.host) + url.pathname).href;
       const roleLink = who.role === 'owner' || hosting ? undefined : sharing.view(artifact.id).links[who.role]?.url;
       const invite = roleLink && new URL(new URL(roleLink).pathname, page).href;
       const boot: ShellBoot = {
@@ -2640,7 +2647,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
    */
   function admitSocket(req: IncomingMessage): SocketAdmission | number | Promise<SocketAdmission | number> {
     lastActivity = Date.now();
-    if (hosting ? !hosting.hostAllowed(req.headers.host) : !isLocalHost(req.headers.host) && !sharing.hostAllowed(req.headers.host)) return 403;
+    if (hosting ? !hosting.hostAllowed(req.headers.host) : !isLocalHost(req.headers.host) && !publicHost(req.headers.host) && !sharing.hostAllowed(req.headers.host)) return 403;
     const url = requestUrl(req);
     let segments: string[];
     try {
@@ -2656,7 +2663,8 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
       let allowed = origin === undefined || artifact.shells.has(origin);
       if (!allowed && origin !== undefined) {
         try {
-          allowed = new URL(origin).host === req.headers.host && req.headers['sec-fetch-site'] !== 'cross-site';
+          const sameOrigin = publicHost(req.headers.host) ? new URL(origin).origin === browserOrigin : new URL(origin).host === req.headers.host;
+          allowed = sameOrigin && req.headers['sec-fetch-site'] !== 'cross-site';
         } catch {
           allowed = false;
         }
@@ -2727,6 +2735,7 @@ export function createTypeServer(options: TypeServerOptions): TypeServer {
           const address = server.address();
           const actual = typeof address === 'object' && address ? address.port : port;
           baseUrl = `http://${host}:${actual}/`;
+          browserOrigin = publicOrigin(publicUrlTemplate, actual);
           resolvePromise(baseUrl);
         });
       });

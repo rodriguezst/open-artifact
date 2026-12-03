@@ -47,6 +47,8 @@ export interface TypeServerEnv {
   OPEN_ARTIFACT_STATE_DIR: string;
   /** The scope the type was found in (`TypeScope`). */
   OPEN_ARTIFACT_TYPE_SCOPE?: string;
+  /** Browser origin template for a port-forwarding gateway, with an optional `{port}` placeholder. */
+  OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE?: string;
   /**
    * `1` for a type whose root is not trusted (installed, or a project not trusted yet), else `0`. frame-host serves a
    * restricted type's page with a Content-Security-Policy that keeps it to its own origin and the manifest's

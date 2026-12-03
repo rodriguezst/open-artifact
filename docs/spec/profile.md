@@ -54,6 +54,9 @@ profiles that ship. The type is `HarnessProfile` in `packages/protocol/src/harne
 The fields an adapter may not set are the ones that would make the daemon run a command (`mcp`, `nudge`, `generate`), write
 somewhere (`skillsDir`) or read files (`sessionWorkspace`). They come only from a shipped file or the person's own.
 
+Browser URL mapping is a user-scoped daemon setting, `publicUrlTemplate`. See
+[Forwarded workspace URLs](../settings.md#forwarded-workspace-urls) for authenticated port gateways.
+
 ### `policy`
 
 | Field | Values | Means |

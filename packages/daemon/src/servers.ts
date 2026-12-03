@@ -213,6 +213,8 @@ interface Running {
 
 /** Options of {@link TypeServers}. */
 export interface TypeServersOptions {
+  /** Browser URL mapping passed to bundled editor servers. Control traffic keeps its loopback URL. */
+  publicUrlTemplate?: string;
   /** The daemon's base URL (`OPEN_ARTIFACT_DAEMON_URL`). */
   daemonUrl: () => string;
   /** The Type API token of a type (`OPEN_ARTIFACT_TYPE_TOKEN`). */
@@ -523,6 +525,7 @@ export class TypeServers {
       OPEN_ARTIFACT_TYPE_TOKEN: this.options.tokenFor(type.id),
       OPEN_ARTIFACT_STATE_DIR: stateDir,
       OPEN_ARTIFACT_TYPE_SCOPE: type.scope,
+      ...(this.options.publicUrlTemplate ? { OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE: this.options.publicUrlTemplate } : {}),
       // Set by the daemon, after start.env (so neither the type nor the daemon's own environment decides it): frame-host
       // limits the page of a type of an untrusted root (installed, or a project not trusted yet) to its declared origins.
       OPEN_ARTIFACT_TYPE_RESTRICTED: type.trusted ? '0' : '1',

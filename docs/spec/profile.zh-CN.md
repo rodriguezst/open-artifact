@@ -49,6 +49,9 @@ harness profile 是 daemon 在适配器开口之前（以及之外）对一个 A
 
 适配器不能设置的，是会让 daemon 运行命令（`mcp`、`nudge`、`generate`）、写入某处（`skillsDir`）或读取文件（`sessionWorkspace`）的字段。它们只来自随附的文件或人自己的文件。
 
+浏览器地址映射由个人的 daemon 设置 `publicUrlTemplate` 控制。经过身份验证的端口网关配置见
+[转发工作区的网页地址](../settings.zh-CN.md#转发工作区的网页地址)。
+
 ### `policy`
 
 | 字段 | 取值 | 含义 |

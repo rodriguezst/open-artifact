@@ -641,6 +641,7 @@ async function cmdServe(args: Args): Promise<void> {
     idleMs: idleMinutes > 0 ? idleMinutes * 60_000 : 0,
     onIdle: () => void shutdown(0),
     viewerName: process.env.OPEN_ARTIFACT_USER || undefined,
+    publicUrlTemplate: process.env.OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE,
     log: (message) => console.error(`[open-artifact] ${message}`),
   });
   const port = Number(flag(args, 'port') ?? envPort(env) ?? 0);

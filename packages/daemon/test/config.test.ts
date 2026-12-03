@@ -41,6 +41,21 @@ const read = (file: string): Record<string, unknown> => JSON.parse(readFileSync(
 beforeEach(() => rmSync(files.settings(), { force: true }));
 
 describe('configSet', () => {
+  test('public URL templates are a validated user setting', () => {
+    const value = 'https://port-{port}.workspace.example.test';
+    assert.equal(configSet({ key: 'publicUrlTemplate', value }).value, value);
+    assert.deepEqual(configList(null, null).values.publicUrlTemplate, { value, source: 'user' });
+    process.env.OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE = 'https://other-{port}.workspace.example.test';
+    try {
+      assert.deepEqual(configList(null, null).values.publicUrlTemplate, { value: process.env.OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE, source: 'environment' });
+    } finally {
+      delete process.env.OPEN_ARTIFACT_PUBLIC_URL_TEMPLATE;
+    }
+    assert.throws(() => configSet({ key: 'publicUrlTemplate', value: 'https://*.example.test' }), { code: 'invalid_argument' });
+    assert.throws(() => configSet({ key: 'publicUrlTemplate', value, scope: 'project', workspace: repo() }), /not a project's to set/);
+    configSet({ key: 'publicUrlTemplate', value: null });
+    assert.deepEqual(configList(null, null).values.publicUrlTemplate, { value: null, source: 'default' });
+  });
   test("the person's file: one key changes, the others stay; unset removes it", () => {
     writeFileSync(files.settings(), JSON.stringify({ trustedProjects: ['/x'], serverPort: 4900 }));
     const done = configSet({ key: 'artifactsLocation', value: 'home' });
