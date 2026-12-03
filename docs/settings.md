@@ -176,6 +176,47 @@ open-artifact config unset artifactsLocation [--local | --project]
 - **Only you change settings.** Inside an agent's session `config set` and `config unset` are refused, as trusting a
   project or publishing is; `list` and `get` work anywhere. `--project` removes the file when nothing is left in it.
 
+## Reverse proxies for local servers
+
+To expose the local daemon and bundled editors through a reverse proxy, give each server an explicit public origin
+in your own `~/.agents/open-artifact/settings.json`. For example:
+
+```json
+{
+  "publicOrigin": "https://artifacts.example.com",
+  "typeServers": {
+    "slides": { "port": 4901, "publicOrigin": "https://slides.example.com" },
+    "docs": { "port": 4902, "publicOrigin": "https://docs.example.com" }
+  }
+}
+```
+
+Route `artifacts.example.com` to the daemon's `serverPort` (4800 by default), `slides.example.com` to port 4901,
+and `docs.example.com` to port 4902. Preserve the Host header and support WebSocket upgrades and event streams.
+The origin names are independent of the listener ports and work with Nginx, Caddy, Traefik, or another reverse proxy.
+Configure only the editors you need; unconfigured servers keep their local behavior.
+
+Restart the daemon after changing these settings. Browser links use the configured origins, and each server accepts
+its own public Host alongside its loopback names. Control URLs, readiness URLs and `daemon.json` stay on loopback.
+With a public origin configured, an occupied listener port fails startup rather than silently moving to another port.
+
+`OPEN_ARTIFACT_PUBLIC_ORIGIN` overrides the public origin of the process that reads it. From an artifact type's folder, a standalone editor can use:
+
+```bash
+OPEN_ARTIFACT_PUBLIC_ORIGIN=https://slides.example.com node scripts/cli.mjs serve --type slides --port 4901
+```
+
+For daemon-managed editors, each `typeServers.<type>.publicOrigin` is passed to that editor's process. The daemon's
+origin is not inherited by its editors. The JSON settings also work with agent apps that filter environment variables.
+
+The proxy must authenticate requests and restrict access to the owner: proxied loopback requests have the owner's
+permissions. This exposes the local installation; for multiple accounts and sharing, use a [site](hosting.md).
+Origins contain only an HTTP(S) scheme, hostname and optional port. Credentials, paths, queries, fragments,
+wildcards and placeholders are refused. Unrelated Host headers and cross-origin writes remain refused.
+
+This setting covers the daemon and bundled server editors. Static types and custom frame runtimes with their own
+per-artifact hostnames require separate hostname routing.
+
 ## Models, permissions and connectors
 
 A page can ask a model to write (`use("sample")`), and so can a built-in editor (Sheets). You choose which **model

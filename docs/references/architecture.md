@@ -262,6 +262,11 @@ in a tabbed stage and plays the replay of the one on show. See `website/README.m
 
 ## Agent tools & wake loop
 
+An authenticating reverse proxy can expose the local daemon and bundled editors through explicit `publicOrigin`
+settings (the daemon and each `typeServers.<type>` entry), or `OPEN_ARTIFACT_PUBLIC_ORIGIN` for a standalone process.
+Each type server can use a fixed port and admits only its own configured public Host alongside loopback names.
+Control URLs, readiness URLs and `daemon.json` remain on loopback. Static and custom frame origins need separate routing.
+
 - **Tools** (defined in `packages/protocol/src/tools.ts`, implemented in `packages/daemon/src/tools.ts`):
   - `Artifact`: `quickstart`, `list`, `publish`, `read`, `open`, `call`, `adopt`, `delete`, `share`.
   - `ArtifactData`: `get`, `list`, `query`, `set`, `update`, `delete`, `str_replace`, `batch`.

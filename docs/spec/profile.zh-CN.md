@@ -49,6 +49,9 @@ harness profile 是 daemon 在适配器开口之前（以及之外）对一个 A
 
 适配器不能设置的，是会让 daemon 运行命令（`mcp`、`nudge`、`generate`）、写入某处（`skillsDir`）或读取文件（`sessionWorkspace`）的字段。它们只来自随附的文件或人自己的文件。
 
+公网源由各 Agent 应用共享的个人设置 `publicOrigin` 和 `typeServers` 控制，见
+[为本地服务器配置反向代理](../settings.zh-CN.md#为本地服务器配置反向代理)。
+
 ### `policy`
 
 | 字段 | 取值 | 含义 |

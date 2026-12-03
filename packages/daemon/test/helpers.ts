@@ -50,6 +50,7 @@ delete process.env.OPEN_ARTIFACT_EXTRA_TYPES;
 delete process.env.OPEN_ARTIFACT_BUILTIN_TYPES;
 delete process.env.OPEN_ARTIFACT_SHELL_DIR;
 delete process.env.OPEN_ARTIFACT_HOME_DIR;
+delete process.env.OPEN_ARTIFACT_PUBLIC_ORIGIN;
 // These tests may themselves run inside an agent's session (CLAUDECODE, CODEX_THREAD_ID, …): the command lines they
 // start stand for a person's own terminal, where the publishing guard (`agent-session.ts`) lets everything through.
 for (const variable of agentVariables([resolve(import.meta.dirname, '..', 'harnesses')]).keys()) delete process.env[variable];

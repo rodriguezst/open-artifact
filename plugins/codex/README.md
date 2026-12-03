@@ -63,6 +63,10 @@ This entry was checked against one captured run of `codex`.
 
 ## Publish to a server
 
+For the local daemon and editors behind an authenticating reverse proxy, set their public origins in
+`~/.agents/open-artifact/settings.json` and restart the daemon. Codex reads this setting through the daemon even
+when its MCP environment is filtered. See [Reverse proxies for local servers](../../docs/settings.md#reverse-proxies-for-local-servers).
+
 Codex gives a plugin's MCP server only a few variables of its own (`HOME`, `PATH`, `USER`, …), so `OPEN_ARTIFACT_*`
 variables in your shell do not reach Open Artifact. Put them in `~/.agents/open-artifact/preset.json` instead
 (`{ "OPEN_ARTIFACT_REMOTE": "https://artifacts.example.com" }`), or link a site yourself with

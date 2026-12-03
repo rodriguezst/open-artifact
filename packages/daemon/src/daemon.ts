@@ -562,6 +562,8 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
   readonly server: Server;
 
   private readonly wantPort: number;
+  private readonly publicOrigin: string | undefined;
+  private readonly typeServerSettings: OpenArtifactSettings['typeServers'];
   private readonly idleMs: number;
   private readonly quiet: boolean;
   private readonly logFile: string;
@@ -596,6 +598,8 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
     this.preset = readPreset();
     this.settings = loadSettings(this.preset);
     this.wantPort = options.port ?? this.settings.serverPort;
+    this.publicOrigin = this.settings.publicOrigin;
+    this.typeServerSettings = this.settings.typeServers;
     this.idleMs = options.idleMs ?? Number(process.env.OPEN_ARTIFACT_IDLE_MS ?? 30 * 60_000);
     this.quiet = options.quiet ?? false;
     this.shellDir = resolve(options.shellDir ?? defaultUiDir('shell'));
@@ -621,7 +625,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       emit: (event) => this.libraryEvent(event),
       shellShowing: (id) => this.shellShowing(id),
       // The local Shell, also for a published artifact: the permission is this computer's.
-      shellUrl: (id) => `${this.origin}/a/${id}`,
+      shellUrl: (id) => `${this.browserOrigin}/a/${id}`,
       log,
       ...(options.sampleConsentCooldownMs !== undefined ? { consentCooldownMs: options.sampleConsentCooldownMs } : {}),
     });
@@ -629,7 +633,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       grants: this.models.grants,
       emit: (event) => this.libraryEvent(event),
       shellShowing: (id) => this.shellShowing(id),
-      shellUrl: (id) => `${this.origin}/a/${id}`,
+      shellUrl: (id) => `${this.browserOrigin}/a/${id}`,
       // The hub is made below; it is there before any call asks.
       hosts: () =>
         (this.harnesses?.mcpProxies() ?? []).map((conn) => ({
@@ -682,7 +686,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       nudge: (target, payload) => void nudgeSession(target, payload.artifact, { log }),
       delivered: (session, artifactId) => this.harnesses?.touch(session, artifactId, 'wake'),
     });
-    this.servers = new TypeServers({ daemonUrl: () => this.origin, tokenFor: (typeId) => this.typeToken(typeId), log, changed: () => this.harnesses?.embed.originsChanged() });
+    this.servers = new TypeServers({ daemonUrl: () => this.origin, settings: this.typeServerSettings, tokenFor: (typeId) => this.typeToken(typeId), log, changed: () => this.harnesses?.embed.originsChanged() });
     const browse = options.browse === undefined ? systemBrowse : options.browse;
     this.link = new LinkHub({
       store: this.store,
@@ -735,7 +739,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       workspaceFoldersOnly: options.workspaceFoldersOnly === true,
       viewUrl: (id) => this.viewUrl(id),
       // The library page, or the home page when this build has none.
-      homeUrl: () => `${this.origin}${existsSync(join(this.homeDir, 'library', 'index.html')) ? LIBRARY_PATH : '/'}`,
+      homeUrl: () => `${this.browserOrigin}${existsSync(join(this.homeDir, 'library', 'index.html')) ? LIBRARY_PATH : '/'}`,
       openPage: (record) => this.openPage(record),
       reopenPage: (record) => this.reopenPage(record),
       reach: (type) => this.servers.reach(type),
@@ -855,24 +859,31 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
     return `http://127.0.0.1:${this.port}`;
   }
 
+  /** Browser-facing origin; local control clients keep using {@link origin}. */
+  get browserOrigin(): string {
+    return this.publicOrigin ?? this.origin;
+  }
+
   /** The Shell address of an artifact: its cloud address once it is published. */
   viewUrl(id: string): string {
-    return this.store.get(id)?.remote?.url ?? `${this.origin}/a/${id}`;
+    return this.store.get(id)?.remote?.url ?? `${this.browserOrigin}/a/${id}`;
   }
 
   /** Embedding and view context (`harness-embed.ts`, `harness-view.ts`): where their answers come from. */
   private configureEmbedding(): void {
     this.harnesses.embed.setOrigins(() =>
       embedOrigins({
-        daemon: this.origin,
+        daemon: this.browserOrigin,
         port: this.port,
         // Every installed, enabled type (any workspace's are not known here: the global and built-in ones).
         types: this.types.list().filter((t) => t.enabled).map((t) => ({ id: t.id, entry: t.entry })),
-        running: this.servers.running(),
+        running: this.servers.running().map((server) => ({
+          ...server, base: this.typeServerSettings?.[server.type]?.publicOrigin ?? server.base,
+        })),
       }),
     );
     // A view loads the local Shell, also for a published artifact.
-    this.harnesses.embed.setShellUrl((id) => `${this.origin}/a/${id}`);
+    this.harnesses.embed.setShellUrl((id) => `${this.browserOrigin}/a/${id}`);
     // An artifact of a remote type: host.open says where its page comes from, for the host to decide.
     // `view.open`: only this daemon's own artifacts, by its own addresses.
     this.harnesses.embed.setArtifacts({
@@ -992,7 +1003,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
         this.port = await listenOn(this.server, port, '127.0.0.1');
         break;
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || i >= 20 || port === 0) {
+        if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || i >= 20 || port === 0 || this.publicOrigin) {
           rmSync(lock, { force: true });
           throw error;
         }
@@ -1000,6 +1011,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
       }
     }
     this.hosts = new Set([`127.0.0.1:${this.port}`, `localhost:${this.port}`, `[::1]:${this.port}`]);
+    if (this.publicOrigin) this.hosts.add(new URL(this.browserOrigin).host);
     const state: DaemonState = { url: this.origin, port: this.port, pid: process.pid, token: this.token, version: VERSION, startedAt: new Date().toISOString() };
     writeJson(files.daemon(), state, 0o600);
     this.timer = setInterval(() => this.tick(), 30_000);
@@ -1314,6 +1326,7 @@ export class Daemon extends EventEmitter<{ exit: [] }> {
     const origin = req.headers.origin;
     if (origin === undefined) return true;
     try {
+      if (this.publicOrigin && req.headers.host?.toLowerCase() === new URL(this.browserOrigin).host) return new URL(origin).origin === this.browserOrigin;
       return new URL(origin).host === req.headers.host;
     } catch {
       return false;
@@ -1529,7 +1542,8 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       this.shellOpens.delete(record.id);
       return have.done;
     }
-    const context = { lang: langOf(req), ...(req?.headers.host ? { shell: `http://${req.headers.host}` } : {}) };
+    const shell = this.publicOrigin ? this.browserOrigin : req?.headers.host ? `http://${req.headers.host}` : undefined;
+    const context = { lang: langOf(req), ...(shell ? { shell } : {}) };
     const opening: ShellOpening = {
       at: null,
       taken: false,
@@ -1912,6 +1926,7 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
   private ownOrigin(origin: string): boolean {
     try {
       const u = new URL(origin);
+      if (this.publicOrigin && u.host === new URL(this.browserOrigin).host) return origin === this.browserOrigin;
       return u.protocol === 'http:' && `${u.protocol}//${u.host}` === origin && this.hosts.has(u.host);
     } catch {
       return false;
@@ -2135,7 +2150,7 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
       out = { kind, page, page_url: page };
       this.watchFolder(record);
     } else {
-      const got = await this.servers.open(type, record, { ...(context.lang ? { lang: context.lang } : {}), shell: context.shell ?? this.origin });
+      const got = await this.servers.open(type, record, { ...(context.lang ? { lang: context.lang } : {}), shell: context.shell ?? this.browserOrigin });
       out = { kind, page: got.url, page_url: got.page_url };
     }
     this.pages.set(record.id, { ...out, lastUsed: Date.now() });
@@ -3331,7 +3346,7 @@ ${rows ? `<ul>\n${rows}\n</ul>` : '<p>No artifacts yet. Ask an agent to make one
     const one = (message: McpMessage): Promise<McpReply | null> => {
       const caller = callerFromRequest(req, this.harnesses, message?.params?._meta);
       if (message?.method === 'initialize') sampling = this.mcpSampling.initialize(message, caller.harness) ?? sampling;
-      return handleMcp(message, { tools: this.tools, caller, version: VERSION, workspaceOf: (ref) => this.harnesses.workspaceOf(ref), ui, origin: this.origin });
+      return handleMcp(message, { tools: this.tools, caller, version: VERSION, workspaceOf: (ref) => this.harnesses.workspaceOf(ref), ui, origin: this.browserOrigin });
     };
     if (Array.isArray(body)) {
       const out = (await Promise.all(body.map(one))).filter((reply): reply is McpReply => reply !== null);

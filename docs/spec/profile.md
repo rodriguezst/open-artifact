@@ -54,6 +54,9 @@ profiles that ship. The type is `HarnessProfile` in `packages/protocol/src/harne
 The fields an adapter may not set are the ones that would make the daemon run a command (`mcp`, `nudge`, `generate`), write
 somewhere (`skillsDir`) or read files (`sessionWorkspace`). They come only from a shipped file or the person's own.
 
+Public origins are user-scoped settings (`publicOrigin` and `typeServers`), shared by agent apps. See
+[Reverse proxies for local servers](../settings.md#reverse-proxies-for-local-servers).
+
 ### `policy`
 
 | Field | Values | Means |

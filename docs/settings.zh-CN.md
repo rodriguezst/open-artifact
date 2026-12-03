@@ -161,6 +161,46 @@ open-artifact config unset artifactsLocation [--local | --project]
 - **只有你能改设置。**在 agent 的会话里，`config set` 和 `config unset` 会被拒绝，和信任项目、发布一样；`list` 和
   `get` 在哪都能用。`--project` 在文件里什么都不剩时会把文件删掉。
 
+## 为本地服务器配置反向代理
+
+要通过反向代理访问本地 daemon 和内置编辑器，在个人的 `~/.agents/open-artifact/settings.json` 中
+为每个服务器设置明确的公网源。例如：
+
+```json
+{
+  "publicOrigin": "https://artifacts.example.com",
+  "typeServers": {
+    "slides": { "port": 4901, "publicOrigin": "https://slides.example.com" },
+    "docs": { "port": 4902, "publicOrigin": "https://docs.example.com" }
+  }
+}
+```
+
+将 `artifacts.example.com` 转发到 daemon 的 `serverPort`（默认 4800），将 `slides.example.com` 转发到端口 4901，
+将 `docs.example.com` 转发到端口 4902。保留 Host 请求头，并支持 WebSocket 升级和事件流。
+源地址的名称独立于监听端口，适用于 Nginx、Caddy、Traefik 等反向代理。
+只需配置用到的编辑器，未配置的服务器保留本地行为。
+
+修改设置后重启 daemon。浏览器链接使用配置的源地址，各服务器除了接受回环 Host，也接受自己的公网 Host。
+控制地址、就绪地址和 `daemon.json` 保留回环地址。配置了公网源时，监听端口被占用会导致启动失败，
+而不会静默切换到另一个端口。
+
+`OPEN_ARTIFACT_PUBLIC_ORIGIN` 覆盖读取它的进程的公网源。例如，从某个作品类型的目录独立运行编辑器：
+
+```bash
+OPEN_ARTIFACT_PUBLIC_ORIGIN=https://slides.example.com node scripts/cli.mjs serve --type slides --port 4901
+```
+
+daemon 管理的编辑器会分别收到自己的 `typeServers.<type>.publicOrigin`，不会继承 daemon 的源地址。
+JSON 设置也适用于过滤环境变量的 Agent 应用。
+
+代理必须验证身份，并把访问权限限制为所有者：代理转发到回环地址的请求具有所有者权限。
+这暴露的是本地安装；需要多账户和分享时，请使用[站点](hosting.zh-CN.md)。
+源地址只能包含 HTTP(S) 协议、主机名和可选端口，不能包含凭据、路径、查询参数、片段、通配符或占位符。
+其他 Host 请求头和跨来源写入仍被拒绝。
+
+此设置覆盖 daemon 和内置服务器编辑器。静态类型和使用独立作品主机名的自定义 frame 运行时需要单独配置主机名路由。
+
 ## 模型、允许和连接器
 
 页面可以请模型写一段文字（`use("sample")`），内置编辑器（Sheets）也可以。由哪个**模型来源**回答由你决定：你自己的

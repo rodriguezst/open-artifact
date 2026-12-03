@@ -641,12 +641,13 @@ async function cmdServe(args: Args): Promise<void> {
     idleMs: idleMinutes > 0 ? idleMinutes * 60_000 : 0,
     onIdle: () => void shutdown(0),
     viewerName: process.env.OPEN_ARTIFACT_USER || undefined,
+    publicOrigin: process.env.OPEN_ARTIFACT_PUBLIC_ORIGIN || undefined,
     log: (message) => console.error(`[open-artifact] ${message}`),
   });
   const port = Number(flag(args, 'port') ?? envPort(env) ?? 0);
   // A port asked for (a shared artifact's) may be taken by now: any free one, and the links change.
   const url = await server.listen(port).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'EADDRINUSE' || !port) throw error;
+    if (error.code !== 'EADDRINUSE' || !port || process.env.OPEN_ARTIFACT_PUBLIC_ORIGIN) throw error;
     console.error(`[open-artifact] port ${port} is taken; listening on another (share links change)`);
     return server!.listen(0);
   });

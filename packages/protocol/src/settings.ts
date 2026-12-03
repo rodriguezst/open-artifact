@@ -109,6 +109,10 @@ export interface OpenArtifactSettings {
   };
   /** Preferred daemon port. */
   serverPort: number;
+  /** Browser origin of the daemon behind an authenticating reverse proxy. */
+  publicOrigin?: string;
+  /** Explicit listener ports and browser origins for local type servers behind a reverse proxy. */
+  typeServers?: Record<string, { port?: number; publicOrigin?: string }>;
   /** Folder under a workspace where new artifacts go ({@link artifactsLocation} `workspace`, and under {@link homeWorkspace}). */
   artifactsDir: string;
   /**

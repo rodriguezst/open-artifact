@@ -25,6 +25,7 @@ import {
   shellPath,
   type OpenRequest,
   type OpenResult,
+  type OpenArtifactSettings,
   type ReadyLine,
   type ResolvedEntry,
   type TypeServerEnv,
@@ -213,6 +214,8 @@ interface Running {
 
 /** Options of {@link TypeServers}. */
 export interface TypeServersOptions {
+  /** Explicit listener ports and public origins for local type servers. */
+  settings?: OpenArtifactSettings['typeServers'];
   /** The daemon's base URL (`OPEN_ARTIFACT_DAEMON_URL`). */
   daemonUrl: () => string;
   /** The Type API token of a type (`OPEN_ARTIFACT_TYPE_TOKEN`). */
@@ -517,7 +520,7 @@ export class TypeServers {
       OPEN_ARTIFACT_PROTOCOL: String(OPEN_ARTIFACT_PROTOCOL),
       OPEN_ARTIFACT_TYPE: type.id,
       OPEN_ARTIFACT_TYPE_DIR: type.dir,
-      OPEN_ARTIFACT_PORT: String(Number(last?.port) || 0),
+      OPEN_ARTIFACT_PORT: String(this.options.settings?.[type.id]?.port ?? (Number(last?.port) || 0)),
       OPEN_ARTIFACT_SECRET: secret,
       OPEN_ARTIFACT_DAEMON_URL: this.options.daemonUrl(),
       OPEN_ARTIFACT_TYPE_TOKEN: this.options.tokenFor(type.id),
@@ -528,7 +531,11 @@ export class TypeServers {
       OPEN_ARTIFACT_TYPE_RESTRICTED: type.trusted ? '0' : '1',
     };
     // `node` is this process's own runtime (startChild): a child process, or a worker thread with its own copy of `env`.
-    const env: NodeJS.ProcessEnv = { ...process.env, ...start.env, ...openArtifactEnv };
+    const env: NodeJS.ProcessEnv = {
+      ...process.env, ...start.env, ...openArtifactEnv,
+      // Each server has its own origin; never inherit the daemon's public origin.
+      OPEN_ARTIFACT_PUBLIC_ORIGIN: this.options.settings?.[type.id]?.publicOrigin ?? '',
+    };
     const readyMs = Number(process.env.OPEN_ARTIFACT_SERVER_READY_MS) || READY_TIMEOUT_MS;
     return new Promise((resolveReady, rejectReady) => {
       let child: NodeChild;

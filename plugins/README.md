@@ -148,6 +148,10 @@ daemon serves every app on the computer, so whichever app starts it first decide
 already running keeps what it started with (`open-artifact daemon stop`, and the next tool call starts it again; or
 `open-artifact daemon restart` in your own terminal, which agents' sessions are refused).
 
+For the local daemon and editors behind an authenticating reverse proxy, set explicit public origins in
+`~/.agents/open-artifact/settings.json`. This file also works when an app filters environment variables.
+See [Reverse proxies for local servers](../docs/settings.md#reverse-proxies-for-local-servers).
+
 `preset.json` in the Open Artifact folder takes the same keys and works for every app, however it was started:
 
 ```json

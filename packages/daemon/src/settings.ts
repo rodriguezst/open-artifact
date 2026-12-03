@@ -8,8 +8,10 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   ARTIFACTS_LOCATIONS,
   DEFAULT_SETTINGS,
+  OpenArtifactError,
   PROJECT_SETTINGS_FILE,
   PROJECT_SETTINGS_KEYS,
+  publicOrigin,
   type ArtifactsLocation,
   type CloudSettings,
   type OpenArtifactSettings,
@@ -45,6 +47,17 @@ export function loadSettings(preset: Pick<CloudPreset, 'publish'> = {}): OpenArt
   merged.homeWorkspace = expandHome(merged.homeWorkspace);
   merged.trustedProjects = (merged.trustedProjects ?? []).map(expandHome);
   if (process.env.OPEN_ARTIFACT_PORT) merged.serverPort = Number(process.env.OPEN_ARTIFACT_PORT);
+  const origin = publicOrigin(process.env.OPEN_ARTIFACT_PUBLIC_ORIGIN || merged.publicOrigin);
+  if (origin !== undefined) merged.publicOrigin = origin;
+  if (merged.typeServers !== undefined) {
+    if (!merged.typeServers || typeof merged.typeServers !== 'object' || Array.isArray(merged.typeServers)) throw new OpenArtifactError('invalid_argument', 'typeServers must be an object keyed by type id.');
+    for (const [id, server] of Object.entries(merged.typeServers)) {
+      if (!server || typeof server !== 'object' || Array.isArray(server)) throw new OpenArtifactError('invalid_argument', `typeServers.${id} must be an object with an optional port and publicOrigin.`);
+      if (server.port !== undefined && (!Number.isInteger(server.port) || server.port < 1 || server.port > 65535)) throw new OpenArtifactError('invalid_argument', `typeServers.${id}.port must be a port number.`);
+      const origin = publicOrigin(server.publicOrigin);
+      if (origin !== undefined) server.publicOrigin = origin;
+    }
+  }
   const cloud: CloudSettings = {};
   const savedCloud = saved.cloud && typeof saved.cloud === 'object' ? saved.cloud : {};
   if (typeof savedCloud.default === 'string' && savedCloud.default) cloud.default = savedCloud.default;
